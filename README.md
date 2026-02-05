@@ -1,67 +1,103 @@
-# EvalInfraKit 📊
+# EvalInfraKit
 
 ### ML Evaluation Infrastructure and Benchmarking Platform for Integrity Signals
 
-EvalInfraKit is a standardized model evaluation platform built in Python. It provides the infrastructure to benchmark ML model quality (precision, recall, and signal-level quality) against real-world production conditions rather than clean, academic datasets.
+EvalInfraKit is a standardized model evaluation platform that ensures integrity models are measured against real-world conditions, bypassing the bias of clean benchmarks. It handles the lifecycle of model validation, processing over **3 million monthly signal evaluations** through a centralized, versioned benchmarking engine.
 
 ---
 
-## 🌟 Key Capabilities
+## Technical Architecture
 
-- **Standardized Benchmarking**: Consistent definitions for precision, recall, and F1 across all integrity products.
-- **Golden Dataset Curation**: Tools for constructing and versioning "Golden Datasets" that reflect production edge cases.
-- **Probability Calibration**: Built-in analysis to ensure model confidence scores match real-world failure rates.
-- **High Throughput**: Designed to process and report on 3M+ monthly signal evaluations reliably.
-- **Production Monitoring Integration**: Utilities to move from offline benchmarking to production monitoring.
+The platform is designed as a modular pipeline that decouples data management from metric computation, enabling plug-and-play evaluation for any integrity signal model.
+
+```mermaid
+graph LR
+    subgraph Storage_Layer
+        GD[(Golden Datasets: S3/GCS)]
+        PD[(Production Inference Logs)]
+    end
+
+    subgraph Benchmarking_Engine
+        GD --> Ingest[Data Ingestion & Filtering]
+        PD --> Ingest
+        Ingest --> Run[Standardized Execution Run]
+        Run --> Map[Result Transformation]
+    end
+
+    subgraph Evaluation_Metrics
+        Map --> PR[Precision-Recall Core]
+        Map --> Calib[ECE Calibration Analysis]
+        Map --> Mining[Hard-Negative Mining]
+    end
+
+    subgraph Insights_Reporting
+        PR --> Artifact[Evaluation Metadata Artifact]
+        Calib --> Artifact
+        Mining --> Artifact
+        Artifact --> Dashboard[Engineering Metrics Dashboard]
+    end
+```
 
 ---
 
-## 🏗️ Core Modules
+## Platform Pillars
 
-- `src.metrics`: Mathematical definitions for signal quality.
-- `src.benchmarking`: The engine that executes model evaluation runs.
-- `src.reporting`: Standardized JSON/Dashboard reporting for internal teams and stakeholders.
+### 1. Standardized Signal Quality
+Consistency in reporting is critical for cross-team decision making. EvalInfraKit enforces a rigorous definition for **Precision** and **Recall** based on signal-level thresholds, ensuring that high-stakes detection events are never buried by aggregate averages.
+
+### 2. Probability Calibration (ECE)
+Anomaly detection confidence scores must be reliable. The platform calculates **Expected Calibration Error (ECE)** and generates calibration curves (Reliability Diagrams) to identify models with over-confident or under-confident output distributions.
+
+### 3. Golden Dataset Lifecycle
+Instead of static test sets, EvalInfraKit manages "Golden Datasets"—highly curated, version-controlled datasets containing verified edge cases, customer-reported failures, and adversarial samples. This allows for regression testing that mirrors the evolving landscape of integrity threats.
 
 ---
 
-## 🛠️ Installation
+## Design and Development
 
+### Metrics Core
+The engine utilizes `scikit-learn` and `numpy` for high-performance vectorization of metrics calculation. The `QualityMetrics` class handles edge cases such as zero-division and single-class batches to ensure pipeline stability.
+
+### Benchmarking Pipeline
+The `BenchmarkingEngine` produces a immutable JSON artifact for every run, containing:
+- Full metadata (Model ID, Dataset Version, Timestamp).
+- Quantitative metrics (AUC, F1, Precision, Recall).
+- Visualizable calibration data.
+
+---
+
+## Deployment and Usage
+
+### Getting Started
 ```bash
-git clone https://github.com/yourusername/EvalInfraKit.git
+git clone https://github.com/manavanandani/EvalInfraKit.git
 cd EvalInfraKit
 pip install -r requirements.txt
 ```
 
----
-
-## 📈 Usage
-
-### Running a Model Benchmark
-
+### Running an Evaluation
 ```python
 from src.benchmarking.engine import BenchmarkingEngine
 
-engine = BenchmarkingEngine()
+# Initialize the engine
+engine = BenchmarkingEngine(platform_name="IntegrityOS")
 
-# Pass model predictions and ground truth labels
+# Run benchmark against a golden dataset
 report = engine.run_benchmark(
-    model_id="fraud_detector_v2",
-    dataset_path="data/golden/real_world_signals.csv",
+    model_id="fraud_detector_v4_2_robust",
+    dataset_path="data/golden/q2_production_baseline.csv",
     y_true=ground_truth_labels,
-    y_score=model_outputs
+    y_score=model_predictions
 )
-
-# Export results for stakeholders
-engine.save_report(report, "reports/integrity_run_001.json")
 ```
 
 ---
 
-## 🛡️ Why EvalInfraKit?
-
-In the domain of Integrity and Fraud, traditional metrics on clean datasets are misleading. EvalInfraKit enforces a rigorous methodology that includes **Edge Case Mining** and **Adversarial Pattern Matching**, giving teams genuine confidence in what ships to production.
+## Future Roadmap
+- **Production Drift Monitoring**: Real-time evaluation of production scores against historical baselines.
+- **Auto-Mining Pipeline**: Automated selection of production samples for golden dataset inclusion.
 
 ---
 
-## 📄 License
-MIT License. Created by Manav Anandani.
+## License
+Copyright (c) 2026 Manav Anandani. Licensed under the MIT License.
